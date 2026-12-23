@@ -1,6 +1,6 @@
 ---
 name: gerar-roteiros-virais
-description: Escreve, confere, revisa e GERA o texto viral de um vídeo da série (roteiro de narração de uns 70 s na receita viral, com gancho na primeira frase e fecho que responde o título), pelo motor dos Roteiros virais, e deixa o arquivo em entregas/1-textos, pronto para a narração, com o painel atualizado. Use quando pedirem "Gere o texto viral do vNNN" (é o pedido que o botão Gerar do Estúdio manda ao chat), "escreve o roteiro do capítulo X", "reescreve o roteiro na receita viral", "deixa esse texto mais viral", "quais textos faltam gerar", "confere os roteiros". Não narra nem faz vídeo, a narração é da skill pictory-mp3 e o vídeo é da gerar-videos-flovatar.
+description: Cria o TEMA e GERA o texto viral de um vídeo da série, pelo motor dos Roteiros virais. Tema, três propostas tiradas do texto completo do capítulo, a pessoa escolhe e o escolhido fica na nota. Texto, roteiro de narração de uns 70 s na receita viral (gancho na primeira frase, fecho que responde o título), escrito por um roteirista, conferido e aprovado por um revisor independente, entregue em entregas/1-textos, pronto para a narração, com o painel atualizado. Use quando pedirem "Crie o tema do vNNN", "Troque o tema do vNNN" ou "Gere o texto viral do vNNN" (são os pedidos que os botões do Estúdio mandam ao chat), "escreve o roteiro do capítulo X", "reescreve o roteiro na receita viral", "deixa esse texto mais viral", "quais textos faltam gerar", "confere os roteiros". Não narra nem faz vídeo, a narração é da skill pictory-mp3 e o vídeo é da gerar-videos-flovatar.
 ---
 
 # Gerar o texto viral de um vídeo
@@ -10,7 +10,11 @@ REVISOR de fidelidade, que não viu a escrita. Um script confere a forma. Só de
 
 Um pedido por vez: "Gere o texto viral do v001" é só o v001.
 
-## O pedido só acabou quando os três estão prontos
+A ordem da produção é tema, texto, áudio, vídeo e postagem. Esta skill cuida das duas primeiras etapas: o **tema** (o
+ângulo pelo qual o capítulo é contado) e o **texto** (o roteiro escrito para esse tema). Pedido de tema não escreve
+roteiro; pedido de texto parte do tema que já foi escolhido.
+
+## O pedido de texto só acabou quando os três estão prontos
 
 1. **O arquivo está na pasta.** `entregas/1-textos/NNN_<livro>-CC.txt` existe na série, com um parágrafo só. É desse
    arquivo que a narração parte: sem ele, a etapa do mp3 não tem o que ler.
@@ -33,13 +37,13 @@ R="${ROTEIROS_MOTOR:-$HOME/Desktop/meu-bot-roteiros-virais/roteiros-virais/motor
 | O quê | Onde |
 |---|---|
 | Rascunho do roteiro | `$T/<coleção>/NNN_<livro>-CC.txt` (coleção é a pasta do livro: `1nefi`, `mosias`) |
-| Nota (título, forma, gancho, fecho) | `$T/notas/NNN.md` |
+| O tema escolhido (a nota: título, forma, gancho, fecho) | `$T/notas/NNN.md` |
 | Parecer do revisor | `$T/revisoes/NNN.md` (a primeira linha é `VEREDITO: APROVADO` ou `VEREDITO: REPROVADO`) |
 | Regras da série e configuração | `$T/REGRAS.md` e `$T/serie.json` |
-| Fonte dos fatos (o capítulo) | a pasta que o `serie.json` chama de `referencia`, arquivo `<livro><capítulo>.txt` |
+| Fonte dos fatos (o texto completo do capítulo) | a pasta que o `serie.json` chama de `referencia`, arquivo `<livro><capítulo>.txt`; o link do texto oficial vem de `fontes`, no mesmo `serie.json` |
 | Texto gerado (a entrega) | `$S/entregas/1-textos/NNN_<livro>-CC.txt` |
 | Narrações | `$S/entregas/2-audios/` (não é desta skill) |
-| Receita e modelos de pedido | `$R/RECEITA.md`, `$R/ROTEIRISTA.md`, `$R/REVISOR.md` |
+| Receita e modelos de pedido | `$R/RECEITA.md`, `$R/TEMA.md`, `$R/ROTEIRISTA.md`, `$R/REVISOR.md` |
 | Conferidor e montador de pedido | `$R/conferir.mjs` e `$R/pedido.mjs` |
 | O Gerar e o painel | `$S/motor/video-flovatar/serie.mjs texto vNNN` e `$S/motor/ferramentas/andamento.sh` |
 
@@ -62,7 +66,46 @@ caminho dele, para usar em `ROTEIROS_MOTOR`). Não escreva roteiro sem a receita
 
 No terminal do próprio computador da série vale tudo igual, sem a ponte.
 
-## O caminho
+## O tema ("Crie o tema do vNNN", "Troque o tema do vNNN")
+
+O tema sai do texto completo do capítulo, e quem escolhe é a pessoa.
+
+1. **Monte o pedido** e entregue a saída inteira a um ajudante, em primeiro plano (no chat do app, com o parágrafo
+   "Onde" do passo 2 do caminho do texto):
+
+   ```sh
+   N=003
+   node "$R/pedido.mjs" "$T" $N tema
+   ```
+
+   Ele lê o capítulo inteiro e devolve TRÊS temas, cada um nas quatro linhas da nota (`título:`, `forma:`,
+   `gancho:`, `fecho:`), e diz qual escolheria. Ele não grava nada. Se o motor recusar o papel `tema`, o motor do
+   computador está antigo: avise a pessoa.
+2. **Mostre os três à pessoa e pare.** Termine a resposta perguntando qual ela escolhe (pode ser um dos três, uma
+   mistura ou outro). Você não escolhe por ela, nem quando o ajudante recomenda um.
+3. **Depois da escolha, grave a nota.** Se já havia nota, guarde antes uma cópia em
+   `~/.cache/roteiros-virais-chat/vNNN-antes/`. A nota tem exatamente as quatro linhas do tema escolhido, sem espaço
+   no começo das linhas (o bloco abaixo vai encostado na margem de propósito):
+
+```sh
+cat > "$T/notas/$N.md" <<'FIM'
+título: <título> | <Livro capítulo>
+forma: <a forma de título da receita>
+gancho: versículos … (o que dizem)
+fecho: versículos … (o que dizem)
+FIM
+```
+
+4. **Publique e confira o painel** (os mesmos comandos do passo 6 do texto). O esperado na linha do vídeo:
+   `"tema":"definido"` e o título novo.
+5. **Não escreva o roteiro.** O texto é o pedido seguinte (o botão Gerar) e parte deste tema.
+
+**Trocar o tema de um vídeo que já tem texto gerado:** grave a nota e avise que o texto que está em
+`entregas/1-textos` (e o mp3, se houver) ficou com o tema antigo. Não mexa neles: reescrever o texto é outro pedido.
+
+Na resposta final, mostre o tema gravado, a saída do andamento e diga que o próximo passo é gerar o texto.
+
+## O caminho do texto ("Gere o texto viral do vNNN")
 
 ### 1. Veja a situação antes de mexer
 
@@ -79,7 +122,7 @@ ls "$R"
 | O texto já está em `entregas/1-textos` | Não gere de novo (o Gerar recusa, e está certo). Vá ao passo 6 e mostre o texto que está lá. Trocar um texto já gerado só com pedido claro da pessoa. |
 | Rascunho, com parecer `APROVADO` **mais novo que o rascunho** | Passo 3 (conferir) e depois passo 5 (gerar). |
 | Rascunho sem parecer, com `REPROVADO`, ou com parecer mais velho que o rascunho | Passo 3 e passo 4 (revisor). |
-| Não há rascunho | Passo 2 (roteirista), mesmo que a nota e o parecer antigos existam. |
+| Não há rascunho | Passo 2 (roteirista). A nota, se existe, é o tema escolhido e vale; um parecer que sobrou de outro texto não vale. |
 
 O parecer só vale para o texto que o revisor leu. Confira a data:
 
@@ -103,8 +146,11 @@ node "$R/pedido.mjs" "$T" $N roteirista
   capítulo é, pergunte.
 - **Coleção nova:** a pasta do livro precisa estar em `pastas` e em `livros` no `$T/serie.json`. Se não estiver,
   acrescente só essa entrada e conte à pessoa.
-- **Sobrou nota ou parecer de um texto que sumiu:** guarde uma cópia dos dois em `~/.cache/roteiros-virais-chat/vNNN-antes/`
-  antes de o ajudante escrever por cima. O título da nota antiga pode ser reaproveitado; o parecer antigo não vale.
+- **O tema.** Se `$T/notas/NNN.md` existe, o tema está escolhido e o roteirista escreve para ele (o pedido do motor
+  já diz isso). Se o roteirista disser que o tema não se sustenta no capítulo, pare e leve isso à pessoa. Se a nota não
+  existe, o roteirista escolhe o gancho e grava a nota: conte na resposta qual tema ele usou e que dá para trocar.
+- **Sobrou parecer de um texto que sumiu:** guarde uma cópia dele (e da nota) em
+  `~/.cache/roteiros-virais-chat/vNNN-antes/` antes de o ajudante escrever. O parecer antigo não vale para o texto novo.
 - **No chat do app,** ponha este parágrafo antes do pedido:
 
   > Onde: o trabalho é no computador da série, pela ponte "Este computador", nunca nesta máquina (aqui não crie nem
@@ -112,7 +158,7 @@ node "$R/pedido.mjs" "$T" $N roteirista
   > `mcp__computador__ssh_exec_batch` pelo ToolSearch, conecte e faça tudo por lá. Os caminhos do pedido são desse
   > computador.
 
-O ajudante escreve só dois arquivos: o rascunho e a nota. Você não escreve o roteiro na conversa principal: quem conduz
+O ajudante escreve só dois arquivos: o rascunho e a nota (as palavras do título ele pode lapidar; o assunto, não). Você não escreve o roteiro na conversa principal: quem conduz
 não é quem escreve, senão o revisor deixa de ser o segundo par de olhos de alguém.
 
 ### 3. Conferir a forma
@@ -187,8 +233,8 @@ monta o mp3 em `entregas/2-audios`; a pessoa ouve e aprova o texto e o áudio ju
 
 ## Outros pedidos
 
-- **"Quais textos faltam gerar?"** A lista está em `conteudo.historias` do `$S/motor/serie/andamento.json` (texto
-  `gerar`), e `node "$R/conferir.mjs" "$T"` mostra quais rascunhos estão em ordem.
+- **"Quais temas faltam?" ou "quais textos faltam gerar?"** A lista está em `conteudo.historias` do
+  `$S/motor/serie/andamento.json` (tema `criar`, texto `gerar`), e `node "$R/conferir.mjs" "$T"` mostra quais rascunhos estão em ordem.
 - **"Confere os roteiros."** `node "$R/conferir.mjs" "$T"` (todos) ou com os números.
 - **"Reescreve o roteiro N" ou "deixa mais viral".** O mesmo caminho, do passo 2 em diante. O `pedido.mjs` já aponta
   o arquivo certo (o gerado, se já foi gerado). Texto mudado depois de narrado pede narração nova: avise antes.
@@ -204,4 +250,5 @@ monta o mp3 em `entregas/2-audios`; a pessoa ouve e aprova o texto e o áudio ju
 - **Não toque** em `$S/motor/roteiros/` (os roteiros em uso), na pasta de referência, nos áudios nem nos vídeos.
 - **Sem `rm` fora das suas pastas, sem `pkill` nem `killall`,** sem commit que não seja o do `andamento.sh`.
 - **Nada de dado pessoal** em roteiro, nota, parecer ou resposta.
+- **O tema é escolha da pessoa.** Proponha, mostre e espere.
 - **A aprovação final é da pessoa,** depois de ouvir o áudio. O revisor aprova a fidelidade, não o vídeo.
